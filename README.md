@@ -130,6 +130,58 @@ Extracted the Base64 string (`dwBoAG8AYQBtAGkAIAAmACAAaQBwAGMAbwBuAGYAaQBnAA==`)
 
 
 
+---
+
+
+
+## Practical 4: Persistence — Unauthorized Local Admin Account Creation (MITRE ATT&CK: T1136.001)
+
+### Incident Overview
+- **Attack Category:** Persistence & Privilege Escalation
+- **MITRE ATT&CK Mapping:** [T1136.001 - Create Account: Local Account](https://mitre.org)
+- **Target Endpoint:** Windows Server 2019 (`WIN-80QAJO8C168` / `192.168.233.132`)
+- **Log Source & Event IDs:** Windows Security Logs (`EventCode=4720` - User Created & `EventCode=4732` - Added to Security-Enabled Local Group)
+
+### Attack Simulation (Windows Command Prompt)
+Simulated an attacker establishing persistence by creating a hidden local user (`hacker_admin`) and elevating its privileges to the `Administrators` group:
+```cmd
+net user hacker_admin Pass@1234 /add
+net localgroup Administrators hacker_admin /add
+```
+
+### Threat Detection & SPL Query (Splunk SIEM)
+Correlated account creation and local administrator group modification events in Splunk SIEM:
+```spl
+index=main (EventCode=4720 OR EventCode=4732) | table _time, host, EventCode, SubjectUserName, TargetUserName, Group_Name | sort -_time
+```
+
+### Incident Investigation (5 Ws) & Containment
+- **Who:** Executed via an elevated Administrator session (`SubjectUserName`) on `WIN-80QAJO8C168`.
+- **What:** Created unauthorized local user `hacker_admin` and added it to the `Administrators` group.
+- **When:** Detected in real-time via Windows Security `EventCode=4720` and `4732`.
+- **Where:** Windows Server 2019 (`192.168.233.132`).
+- **Containment & Remediation:** Immediately deleted the unauthorized account (`net user hacker_admin /delete`), created a real-time Splunk alert rule for privilege escalation monitoring, and integrated the detection panel into the Master SOC Dashboard.
+
+### Investigation Proofs
+
+#### 1. Backdoor User Creation & Privilege Escalation (Windows Endpoint)
+![Backdoor User Attack](1_Practical4_Backdoor_User_Attack.png)
+
+#### 2. Splunk Detection Table (`EventCode 4720 & 4732`)
+![Splunk Detection](2_Practical4_Splunk_Detection.png)
+
+#### 3. Updated Enterprise SOC Dashboard (All 4 Practicals)
+![Updated Dashboard](3_Practical4_Updated_Dashboard.png)
+
+#### 4. Real-Time Splunk Alert Rule
+![Splunk Alert](4_Practical4_Splunk_Alert.png)
+
+### 5. Immediately 
+![deleted the unauthorized account](5_Practical4_Delete_Account)
+
+
+
+
 
 
 
