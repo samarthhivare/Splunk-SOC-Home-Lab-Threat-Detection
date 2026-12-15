@@ -4,6 +4,16 @@ End-to-End SOC Home Lab simulating real-world cyber attacks (Kali Linux) and det
 
 # Enterprise SOC Home Lab: Attack Simulation & Threat Detection with Splunk
 
+## 🎯 MITRE ATT&CK Coverage Matrix
+
+| Practical | Attack Scenario | MITRE Tactic | MITRE Technique ID | Key Event IDs / Tools |
+| :--- | :--- | :--- | :--- | :--- |
+| **Practical 1** | Inbound TCP SYN Port Scan | Reconnaissance | `T1046` | Windows `EventCode=5156`, Nmap |
+| **Practical 2** | SMB Brute-Force Password Attack | Credential Access | `T1110` | Windows `EventCode=4625`,crackmapexec |
+| **Practical 3** | Encoded PowerShell Execution | Execution & Evasion | `T1059.001` / `T1027` | Sysmon `EventCode=1`, CyberChef |
+| **Practical 4** | Unauthorized Admin Account Creation | Persistence | `T1136.001` | Windows `EventCode=4720` & `4732` |
+| **Practical 5** | Ransomware Dropper & Malware Hash Analysis | Impact & Execution | `T1486` / `T1204.002` | Sysmon `EventCode=11`, Certutil, VirusTotal |
+
 ## Lab Architecture
 - **SIEM Server:** Ubuntu Linux running Splunk Enterprise (`192.168.233.130`)
 - **Target Endpoint:** Windows Server 2019 with Sysmon (`192.168.233.132`)
@@ -181,6 +191,52 @@ index=main (EventCode=4720 OR EventCode=4732) | table _time, host, EventCode, Su
 
 
 
+---
+
+## Practical 5: Ransomware / Suspicious File Creation & Malware Hash Analysis (MITRE ATT&CK: T1486)
+
+### Incident Overview
+- **Attack Category:** Impact & Execution (Ransomware Dropper & Payload Creation)
+- **MITRE ATT&CK Mapping:** [T1486 - Data Encrypted for Impact](https://mitre.org) & [T1204.002 - User Execution: Malicious File](https://mitre.org)
+- **Target Endpoint:** Windows Server 2019 (`WIN-80QAJO8C168` / `192.168.233.132`)
+- **Telemetry Source & Event ID:** Sysmon Operational Logs (`EventCode=11` - FileCreate)
+
+### Attack Simulation & Hashing (Windows Command Prompt)
+Simulated a ransomware dropper creating a ransom note (`RANSOM_NOTE.txt`) and an industry-standard EICAR test executable (`malicious_payload.exe`) inside `C:\Users\Public`, followed by cryptographic SHA-256 hash extraction:
+```cmd
+echo YOUR FILES ARE ENCRYPTED! PAY BITCOIN TO DECRYPT. > C:\Users\Public\RANSOM_NOTE.txt
+echo X5O!P%@AP[4\PZX54(P^)7CC)7}EICAR-STANDARD-ANTIVIRUS-TEST-FILE!H+H*> C:\Users\Public\malicious_payload.exe
+certutil -hashfile C:\Users\Public\malicious_payload.exe SHA256
+```
+
+### Threat Detection & Threat Intelligence (Splunk + VirusTotal)
+Correlated file creation events in Splunk SIEM and verified the extracted file hash on VirusTotal:
+```spl
+index=main EventCode=11 ("RANSOM_NOTE.txt" OR "malicious_payload.exe") | table _time, host, Image, TargetFilename | sort -_time
+```
+- **Extracted SHA-256 Hash:** `5d495f429daf970bc7115251b90ca2b1b250f4a70ff689408d960b56b196ff28`
+- **VirusTotal Verdict:** Confirmed **Malicious** across 60+ AV security engines (Identified as `EICAR-Test-File`).
+
+### Incident Investigation (5 Ws) & Containment
+- **Who:** Initiated via an elevated `cmd.exe` session on endpoint `WIN-80QAJO8C168`.
+- **What:** Dropped a suspicious executable (`malicious_payload.exe`) and ransom note (`RANSOM_NOTE.txt`) inside a public folder.
+- **When:** Detected in real-time via Sysmon `EventCode=11`.
+- **Where:** `C:\Users\Public\` on Windows Server 2019 (`192.168.233.132`).
+- **Containment & Remediation:** Verified the file hash on VirusTotal, deleted the malicious files (`del C:\Users\Public\RANSOM_NOTE.txt C:\Users\Public\malicious_payload.exe`), restored Windows Defender exclusion policies, and configured a real-time per-result Splunk alert rule.
+
+### Investigation Proofs
+
+#### 1. Ransom Note, EICAR Payload Creation & SHA-256 Hash Extraction
+![Malware Hash Creation](1_Practical5_Malware_Hash_Creation.png)
+
+#### 2. Sysmon Event ID 11 File Creation Detection in Splunk
+![Splunk FileCreate Detection](2_Practical5_Splunk_FileCreate_11.png)
+
+#### 3. Threat Intelligence Verification on VirusTotal
+![VirusTotal Analysis](3_Practical5_VirusTotal_Analysis.png)
+
+#### 4. Final Enterprise SOC Dashboard (All 5 Practicals Integrated)
+![Final Master Dashboard](4_Practical5_Master_Dashboard.png)
 
 
 
